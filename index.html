@@ -429,6 +429,16 @@ section.block{padding:72px 0}
 /* ---------- FOOTER ---------- */
 footer{border-top:1px solid var(--line);padding:46px 0 calc(40px + env(safe-area-inset-bottom));text-align:center}
 footer .logo{margin:0 auto 18px;width:110px}
+footer .wrap{position:relative}
+/* pulsante per il personale: a destra su computer, centrato in fondo su telefono */
+.staff-btn{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:10px 18px;border-radius:999px;
+  border:1.5px solid var(--line);color:var(--muted);text-decoration:none;font-family:var(--cond);font-weight:600;
+  text-transform:uppercase;letter-spacing:.08em;font-size:.85rem;transition:color .2s,border-color .2s}
+.staff-btn svg{width:17px;height:17px}
+.staff-btn:hover,.staff-btn:focus-visible{color:var(--orange);border-color:var(--orange);outline:none}
+@media (min-width:880px){
+  .staff-btn{position:absolute;right:20px;top:50%;transform:translateY(-50%);margin-top:0}
+}
 .socials{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0}
 .socials:empty{display:none}
 .socials a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-family:var(--cond);text-transform:uppercase;letter-spacing:.06em;
@@ -749,7 +759,11 @@ select.od-input option{background:#211d18;color:#fff}
     </div>
     <div class="socials" id="socials"></div>
     <p class="fine">© <span id="yr"></span> Gastronomio · Panzerotti on the road</p>
-    <p class="fine" style="opacity:.45;margin-top:6px;font-size:.7rem">versione 2026-12-01 19:25</p>
+    <p class="fine" style="opacity:.45;margin-top:6px;font-size:.7rem">versione 2026-12-03 13:10</p>
+    <a class="staff-btn" href="ordini.html" rel="nofollow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3M9 11h6M9 15h4"/></svg>
+      Gestione ordini
+    </a>
   </div>
 </footer>
 
