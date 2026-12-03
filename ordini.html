@@ -120,7 +120,21 @@ button{font:inherit;cursor:pointer}
 .tot{grid-area:tot;text-align:right;font-family:var(--cond);line-height:1.1}
 .tot b{display:block;color:var(--orange);font-weight:600;font-size:1.3rem;white-space:nowrap}
 .tot span{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-.act{grid-area:act;display:flex;flex-direction:column;gap:4px}
+.act{grid-area:act;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.act .sent,.act .stato{grid-column:1 / -1}
+.ok,.back{min-height:46px;padding:10px 12px;font-size:.95rem;white-space:nowrap;background:transparent;color:var(--orange);border:1.5px solid var(--orange)}
+.ok:hover{background:var(--orange);color:#1b1206}
+.ok svg{width:18px;height:18px}
+.back{color:var(--muted);border-color:var(--line)}
+.back:hover{color:#fff;border-color:#fff}
+.stato{font-size:.76rem;color:var(--muted);text-align:center}
+.ord.archived{opacity:.72}
+.ord.archived::before{background:#5d554b}
+.ord.leaving{opacity:0;transform:translateX(24px);transition:opacity .25s,transform .25s}
+.cnt{display:inline-block;min-width:1.4em;margin-left:4px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.12);font-size:.78em;line-height:1.5}
+.cnt:empty{display:none}
+.chip[aria-pressed="true"] .cnt{background:rgba(0,0,0,.18)}
+.sum .sub{display:block;font-size:.72rem;color:var(--muted);margin-top:2px}
 .wa{width:100%;min-height:46px;padding:10px 14px;font-size:.98rem;white-space:nowrap;color:#fff;background:linear-gradient(180deg,#3ee07a,var(--green-deep));box-shadow:0 6px 16px rgba(18,168,74,.3)}
 .wa:hover{filter:brightness(1.07)}
 .wa svg{width:20px;height:20px}
@@ -128,10 +142,12 @@ button{font:inherit;cursor:pointer}
 .sent{font-size:.76rem;color:#7fe0a3;text-align:center}
 /* computer: una riga per ordine, colonne allineate */
 @media (min-width:900px){
-  .rows-h,.ord{grid-template-columns:128px minmax(140px,1fr) minmax(0,2fr) 100px minmax(170px,220px);grid-template-areas:"slot cli items tot act";gap:0 18px}
+  .rows-h,.ord{grid-template-columns:120px minmax(130px,1fr) minmax(0,1.8fr) 92px minmax(290px,340px);grid-template-areas:"slot cli items tot act";gap:0 16px}
+  .act{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .slot{font-size:1.3rem}
   .items{min-width:0}
-  .wa{font-size:.9rem;letter-spacing:.04em}
+  .wa,.ok,.back{font-size:.88rem;letter-spacing:.03em;padding:10px 10px}
+  .wa .lg{display:none}               /* su computer: "WhatsApp" per far stare i due pulsanti affiancati */
   .rows-h{display:grid;padding:10px 16px 10px 20px;background:#1a1612;border-bottom:1px solid var(--line);
     font-family:var(--cond);text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;color:var(--muted)}
   .rows-h span:nth-child(4){text-align:right}
@@ -175,9 +191,9 @@ button{font:inherit;cursor:pointer}
 <main class="wrap" id="app" hidden>
   <div class="bar">
     <div class="chips" role="group" aria-label="Periodo">
+      <button class="chip" data-f="attivi" aria-pressed="true">Attivi <span class="cnt" id="cntAttivi"></span></button>
       <button class="chip" data-f="oggi" aria-pressed="false">Oggi</button>
-      <button class="chip" data-f="prossimi" aria-pressed="true">Da oggi</button>
-      <button class="chip" data-f="passati" aria-pressed="false">Passati</button>
+      <button class="chip" data-f="gestiti" aria-pressed="false">Gestiti <span class="cnt" id="cntGestiti"></span></button>
       <button class="chip" data-f="tutti" aria-pressed="false">Tutti</button>
     </div>
     <input class="search" id="q" type="search" placeholder="Cerca nome o n. ordine" aria-label="Cerca">
@@ -207,7 +223,7 @@ const oggi = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 const giorno = d => { const s = `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`; return s.charAt(0).toUpperCase() + s.slice(1); };
 
 let CHIAVE = store.get("gm_ordini_chiave") || "";
-let ORDINI = [], FILTRO = "prossimi", timer = null;
+let ORDINI = [], FILTRO = "attivi", timer = null;
 let INVIATI = {}; try{ INVIATI = JSON.parse(store.get("gm_ordini_inviati") || "{}"); }catch(e){}
 
 async function carica(silenzioso){
@@ -257,29 +273,39 @@ function disegna(){
   const lista = ORDINI.filter(o => {
     const d = parseDate(o.data); if(!d) return false;
     const t = +d;
+    if(FILTRO === "attivi" && (o.gestito || t < t0)) return false;     // attivi: da oggi in poi, non ancora gestiti
     if(FILTRO === "oggi" && t !== t0) return false;
-    if(FILTRO === "prossimi" && t < t0) return false;
-    if(FILTRO === "passati" && t >= t0) return false;
+    if(FILTRO === "gestiti" && !o.gestito) return false;
     if(q && !(String(o.nome).toLowerCase().includes(q) || String(o.id).toLowerCase().includes(q))) return false;
     return true;
   });
-  if(FILTRO === "passati") lista.reverse();
+  if(FILTRO === "gestiti") lista.reverse();          // i gestiti più recenti in alto
 
-  const pezzi = lista.reduce((s,o) => s + (o.pezzi||0), 0), incasso = lista.reduce((s,o) => s + (+o.totale||0), 0);
-  $("#sum").innerHTML = `<div><small>Ordini</small><b>${lista.length}</b></div><div><small>Pezzi</small><b>${pezzi}</b></div><div><small>Totale</small><b>${money(incasso)}</b></div>`;
+  // contatori sui filtri
+  const attivi = ORDINI.filter(o => !o.gestito && +parseDate(o.data) >= t0).length;
+  $("#cntAttivi").textContent = attivi ? attivi : "";
+  const gest = ORDINI.filter(o => o.gestito).length;
+  $("#cntGestiti").textContent = gest ? gest : "";
+
+  // caselle in alto: ordini e pezzi dell'elenco mostrato, totale = incasso di OGGI (attivi + gestiti)
+  const pezzi = lista.reduce((s,o) => s + (o.pezzi||0), 0);
+  const diOggi = ORDINI.filter(o => +parseDate(o.data) === t0);
+  const incassoOggi = diOggi.reduce((s,o) => s + (+o.totale||0), 0);
+  $("#sum").innerHTML = `<div><small>Ordini</small><b>${lista.length}</b></div><div><small>Pezzi</small><b>${pezzi}</b></div>`
+    + `<div><small>Totale di oggi</small><b>${money(incassoOggi)}</b><span class="sub">${diOggi.length} ${diOggi.length === 1 ? "ordine" : "ordini"}</span></div>`;
 
   if(!lista.length){
-    $("#list").innerHTML = `<p class="empty">${q ? "Nessun ordine trovato." : FILTRO === "oggi" ? "Nessun ordine per oggi." : "Nessun ordine da mostrare."}</p>`;
+    $("#list").innerHTML = `<p class="empty">${q ? "Nessun ordine trovato." : FILTRO === "attivi" ? "Nessun ordine da gestire. 👌" : FILTRO === "gestiti" ? "Nessun ordine gestito." : FILTRO === "oggi" ? "Nessun ordine per oggi." : "Nessun ordine da mostrare."}</p>`;
     return;
   }
   const giorni = new Map();
   lista.forEach(o => { const k = o.data + "|" + o.luogo; if(!giorni.has(k)) giorni.set(k, []); giorni.get(k).push(o); });
   $("#list").innerHTML = [...giorni].map(([k, ords]) => {
     const d = parseDate(ords[0].data), t = +d;
-    const pz = ords.reduce((s,o) => s + o.pezzi, 0);
+    const pz = ords.reduce((s,o) => s + o.pezzi, 0), eur = ords.reduce((s,o) => s + (+o.totale||0), 0);
     return `<section class="day${t < t0 ? " past" : ""}">
       <div class="day-h"><h2>${esc(giorno(d))}</h2><span>${esc(ords[0].luogo)} ${t === t0 ? '<span class="badge-today">Oggi</span>' : ""}</span>
-        <em>${ords.length} ${ords.length === 1 ? "ordine" : "ordini"} · ${pz} ${pz === 1 ? "pezzo" : "pezzi"}</em></div>
+        <em>${ords.length} ${ords.length === 1 ? "ordine" : "ordini"} · ${pz} ${pz === 1 ? "pezzo" : "pezzi"} · ${money(eur)}</em></div>
       <div class="rows">
         <div class="rows-h" aria-hidden="true"><span>Ritiro</span><span>Cliente</span><span>Prodotti</span><span>Totale</span><span></span></div>
         ${ords.map(card).join("")}
@@ -293,7 +319,7 @@ function card(o){
   const link = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(messaggio(o))}` : "";
   const inviato = INVIATI[o.id];
   const ric = String(o.ricevuto || "").match(/^(\d{1,2}\/\d{1,2})\/\d{2,4}\s+(\d{1,2}:\d{2})/);
-  return `<article class="ord${inviato ? " done" : ""}" data-id="${esc(o.id)}">
+  return `<article class="ord${inviato ? " done" : ""}${o.gestito ? " archived" : ""}" data-id="${esc(o.id)}">
     <div class="slot">${esc(String(o.fascia).replace("-", " – "))}</div>
     <div class="cli">
       <div class="cliente">${esc(o.nome)}</div>
@@ -304,9 +330,13 @@ function card(o){
     <div class="act">
       <a class="btn wa" ${link ? `href="${esc(link)}" target="_blank" rel="noopener"` : 'aria-disabled="true"'} data-wa="${esc(o.id)}">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>
-        ${link ? "Conferma su WhatsApp" : "Numero non valido"}
+        ${link ? '<span class="lg">Conferma su </span>WhatsApp' : "Numero non valido"}
       </a>
-      ${inviato ? `<div class="sent">✓ Messaggio aperto alle ${esc(inviato)}</div>` : ""}
+      ${o.gestito
+        ? `<button type="button" class="btn back" data-gestito="0" data-id="${esc(o.id)}">↩ Riporta tra gli attivi</button>`
+        : `<button type="button" class="btn ok" data-gestito="1" data-id="${esc(o.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Ordine gestito</button>`}
+      ${o.gestito ? `<div class="stato">✓ Gestito ${esc(String(o.gestito).replace(/^s[iì]\s*·?\s*/i, "il "))}</div>`
+        : inviato ? `<div class="sent">✓ Messaggio aperto alle ${esc(inviato)}</div>` : ""}
     </div>
   </article>`;
 }
@@ -318,6 +348,33 @@ $("#list").addEventListener("click", e => {
   INVIATI[a.dataset.wa] = `${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;
   store.set("gm_ordini_inviati", JSON.stringify(INVIATI));
   setTimeout(disegna, 300);
+});
+
+$("#list").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-gestito]"); if(!b) return;
+  const o = ORDINI.find(x => x.id === b.dataset.id); if(!o) return;
+  const nuovo = b.dataset.gestito === "1", prima = o.gestito;
+  const n = new Date();
+  o.gestito = nuovo ? `Sì · ${String(n.getDate()).padStart(2,"0")}/${String(n.getMonth()+1).padStart(2,"0")} ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}` : "";
+  const riga = b.closest(".ord");
+  if(riga && ((FILTRO === "attivi" && nuovo) || (FILTRO === "gestiti" && !nuovo))){
+    riga.classList.add("leaving"); await new Promise(r => setTimeout(r, 260));
+  }
+  disegna();
+  try{
+    const r = await fetch(CONFIG.ORDINI_URL, { method: "POST", body: JSON.stringify({ azione: "gestito", chiave: CHIAVE, id: o.id, gestito: nuovo }) });
+    const j = await r.json();
+    if(!j.ok){
+      if(j.code === "CHIAVE" || j.code === "NOCHIAVE"){ esci(j.msg); return; }
+      throw new Error(j.msg);
+    }
+    if(j.quando) o.gestito = j.quando;
+    $("#alert").hidden = true;
+  }catch(err){
+    o.gestito = prima; disegna();
+    $("#alert").textContent = `Non sono riuscito a salvare l'ordine ${o.id} come ${nuovo ? "gestito" : "attivo"}. Controlla la connessione e riprova.`;
+    $("#alert").hidden = false;
+  }
 });
 
 document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
